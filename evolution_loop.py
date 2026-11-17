@@ -315,7 +315,8 @@ def print_report() -> None:
         new_s = dec.get('new_score', '?')
         old_str = f"{old_s:3d}" if isinstance(old_s, int) else f"{str(old_s):>3s}"
         new_str = f"{new_s:3d}" if isinstance(new_s, int) else f"{str(new_s):>3s}"
-        print(f"  {d['ts'][:19]} | {d['skill']:20s} | {dec.get('action', '?'):20s} | {old_str} → {new_str}")
+        # CI/Windows may capture stdout with cp1252; keep report text portable.
+        print(f"  {d['ts'][:19]} | {d['skill']:20s} | {dec.get('action', '?'):20s} | {old_str} -> {new_str}")
 
 
 def _estimate_score(skill_path: Path) -> int:

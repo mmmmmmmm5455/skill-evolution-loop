@@ -89,6 +89,30 @@ class DryRunContracts(unittest.TestCase):
         self.assertFalse((self.dir/".claude").exists())
         self.assertEqual(original_log.read_bytes(),previous)
 
+    def test_report_is_portable_when_stdout_uses_windows_cp1252(self):
+        fixture=self.dir/"report.jsonl"
+        fixture.write_text(json.dumps({
+            "ts":"2026-11-17T00:00:00Z", "skill":"sample",
+            "decision":{"action":"KEEP_CURRENT","old_score":10,"new_score":10},
+        })+"\n",encoding="utf-8")
+        before=fixture.read_bytes()
+        env=dict(os.environ)
+        env["PYTHONIOENCODING"]="cp1252:strict"
+        env["PYTHONUTF8"]="0"
+        script=("import sys; from pathlib import Path; "
+                "import evolution_loop as module; "
+                "module.DECISION_LOG=Path(sys.argv[1]); module.print_report()")
+        proc=subprocess.run(
+            [sys.executable,"-B","-c",script,str(fixture)],
+            cwd=ROOT,env=env,capture_output=True,text=True,
+            encoding="utf-8",errors="replace",timeout=20,
+        )
+        self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
+        self.assertIn("Total decisions: 1",proc.stdout)
+        self.assertIn("10 ->  10",proc.stdout)
+        self.assertEqual(fixture.read_bytes(),before)
+        self.assertFalse(self.bus.exists())
+
     def test_reject_path_traversal_in_skill_name(self):
         with self.assertRaises(ValueError):
             ev.run_loop("../other",60,True)
